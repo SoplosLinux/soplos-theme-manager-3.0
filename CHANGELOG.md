@@ -2,6 +2,18 @@
 
 All notable changes to Soplos Theme Manager are documented in this file.
 
+## [3.0.0-1] - 2026-12-07
+
+### Changed
+
+- Replaced the six base themes with the five 2027 themes (`2027-classic-black`, `2027-classic-white`, `2027-modern-black`, `2027-modern-white`, `2027-unity`).
+- Updated the screenshots in `src-tauri/resources/screenshots/` to nine updated captures covering Themes, Wallpapers, GTK Themes, Icons, Cursors, Panel, Panel Plugins, Dock and Login Screen.
+- Updated `org.soplos.thememanager.metainfo.xml` with the new web URLs, nine localized screenshot captions and release notes in all eight languages.
+
+### Fixed
+
+- Sidebar footer now strips a trailing Debian revision (`-1`) so `3.0.0-1` displays as `3.0.0`.
+
 ## [3.0.0] - 2026-11-16
 
 First stable release of the 3.0 rewrite: the program is no longer in beta.

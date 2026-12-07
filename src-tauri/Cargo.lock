@@ -3318,7 +3318,7 @@ dependencies = [
 
 [[package]]
 name = "soplos-theme-manager"
-version = "3.0.0"
+version = "3.0.0-1"
 dependencies = [
  "base64 0.22.1",
  "bzip2 0.4.4",

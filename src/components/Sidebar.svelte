@@ -13,8 +13,8 @@
 
   const openAbout = getContext<() => void>("openAbout");
 
-  // "3.0.0-1-beta" is shown as "3.0.0-beta": the Debian revision is not shown.
-  $: shownVersion = appVersion.replace(/-\d+-/, "-");
+  // "3.0.0-1" is shown as "3.0.0" and "3.0.0-1-beta" as "3.0.0-beta": the Debian revision is not shown.
+  $: shownVersion = appVersion.replace(/-\d+(?=-|$)/, "");
 
   function onLanguageChange(e: Event) {
     setLocale((e.currentTarget as HTMLSelectElement).value as SupportedLocale);

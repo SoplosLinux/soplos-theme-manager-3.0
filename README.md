@@ -11,11 +11,10 @@ Theme manager for Soplos Linux Tyron (Xfce): themes, wallpapers, GTK themes, ico
 
 Version 3.0 is a rewrite of the 2.x program, written in Python 3 with GTK3, with Tauri 2: a Rust backend and a Svelte 4 and Tailwind CSS interface. All the pages of 2.x are ported. The pages are: Themes, Wallpapers, GTK Themes, Icons, Cursors, Panel, Dock and Login Screen.
 
-| ![Themes](src-tauri/resources/screenshots/screenshot01.png) The complete desktop themes you have saved, each card with small icons of what the theme carries | ![Wallpapers](src-tauri/resources/screenshots/screenshot02.png) The wallpapers of a folder, set as the wallpaper of every screen |
-|:---:|:---:|
-| ![GTK Themes](src-tauri/resources/screenshots/screenshot03.png) The installed GTK themes drawn with their colors, with the active one marked | ![Panel](src-tauri/resources/screenshots/screenshot04.png) The position, appearance, behavior and plugins of the Xfce panel |
-| ![Dock](src-tauri/resources/screenshots/screenshot05.png) The dock is edited by dragging its applications into the strip | ![Login Screen](src-tauri/resources/screenshots/screenshot06.png) The LightDM greeter: background, themes, font and where the login box goes |
-| ![Icons](src-tauri/resources/screenshots/screenshot07.png) The installed icon themes, each with six of its icons | ![Cursors](src-tauri/resources/screenshots/screenshot08.png) The installed cursor themes, each with four of its cursors |
+| ![Themes](src-tauri/resources/screenshots/screenshot01.png) The complete desktop themes you have saved, each card with small icons of what the theme carries | ![Wallpapers](src-tauri/resources/screenshots/screenshot02.png) The wallpapers of a folder, set as the wallpaper of every screen | ![GTK Themes](src-tauri/resources/screenshots/screenshot03.png) The installed GTK themes drawn with their colors, with the active one marked |
+|:---:|:---:|:---:|
+| ![Icons](src-tauri/resources/screenshots/screenshot04.png) The installed icon themes, each with six of its icons | ![Cursors](src-tauri/resources/screenshots/screenshot05.png) The installed cursor themes, each with four of its cursors | ![Panel](src-tauri/resources/screenshots/screenshot06.png) The position, appearance and behavior of the Xfce panels |
+| ![Panel Plugins](src-tauri/resources/screenshots/screenshot07.png) The active and available plugins of each Xfce panel | ![Dock](src-tauri/resources/screenshots/screenshot08.png) The dock is edited by dragging its applications into the strip | ![Login Screen](src-tauri/resources/screenshots/screenshot09.png) The LightDM greeter: background, themes, font and where the login box goes |
 
 ## Pages
 

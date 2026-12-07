@@ -461,8 +461,8 @@ mod tests {
     #[test]
     fn a_bundle_of_the_program_is_read_and_installed_into_a_scratch_store() {
         let files = base_files();
-        let Some(file) = files.iter().find(|f| f.to_string_lossy().contains("soplos-unity")) else { return };
-        assert_eq!(bundle_name(file).unwrap(), "soplos-unity");
+        let Some(file) = files.iter().find(|f| f.to_string_lossy().contains("2027-unity")) else { return };
+        assert_eq!(bundle_name(file).unwrap(), "2027-unity");
         let store = cache_root().join(format!("test-store-{}", stamp()));
         // The pictures and themes go to the user's own folders, which are
         // skipped when they already exist, so only the entry is checked.
@@ -504,22 +504,22 @@ mod tests {
 
     #[test]
     fn a_theme_of_this_computer_is_exported_and_read_back() {
-        if !themes_root().join("soplos-unity/theme.conf").is_file() {
+        if !themes_root().join("2027-unity/theme.conf").is_file() {
             return;
         }
         let dir = cache_root().join(format!("test-export-{}", stamp()));
         fs::create_dir_all(&dir).unwrap();
         let file = dir.join("out.sth");
-        export_saved_theme("soplos-unity".to_string(), file.to_string_lossy().to_string()).unwrap();
-        assert_eq!(bundle_name(&file).unwrap(), "soplos-unity");
+        export_saved_theme("2027-unity".to_string(), file.to_string_lossy().to_string()).unwrap();
+        assert_eq!(bundle_name(&file).unwrap(), "2027-unity");
         let names: Vec<String> = zip::ZipArchive::new(fs::File::open(&file).unwrap()).unwrap().file_names().map(String::from).collect();
         assert!(names.iter().any(|n| n.ends_with("assets/gtk.tar")));
         assert!(names.iter().any(|n| n.ends_with("assets/icons.tar")));
         assert!(names.iter().any(|n| n.ends_with("preview/preview.png")));
         // And it installs again (the themes exist here, so only the entry is made).
         let store = dir.join("store");
-        assert_eq!(install_bundle_at(&file, "user", &store).unwrap(), "soplos-unity");
-        assert!(store.join("soplos-unity/assets/panel/xfce4-panel.xml").is_file());
+        assert_eq!(install_bundle_at(&file, "user", &store).unwrap(), "2027-unity");
+        assert!(store.join("2027-unity/assets/panel/xfce4-panel.xml").is_file());
         let _ = fs::remove_dir_all(dir);
     }
 
