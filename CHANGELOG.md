@@ -2,7 +2,7 @@
 
 All notable changes to Soplos Theme Manager are documented in this file.
 
-## [3.0.0-1] - 2026-12-07
+## [3.0.0-2] - 2026-12-09
 
 ### Changed
 
