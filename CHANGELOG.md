@@ -2,6 +2,16 @@
 
 All notable changes to Soplos Theme Manager are documented in this file.
 
+## [3.0.0-4] - 2026-12-21
+
+### Added
+
+- A sixth base theme: `2027-neo`. The program now comes with the six 2027 themes (`2027-classic-black`, `2027-classic-white`, `2027-modern-black`, `2027-modern-white`, `2027-neo` and `2027-unity`).
+
+### Changed
+
+- The five base themes that were already there are new versions: they carry the new icons of Soplos, and the dock of the Xfce panel in each one has Soplos Terminal pinned.
+
 ## [3.0.0-3] - 2026-12-09
 
 ### Fixed
