@@ -356,6 +356,8 @@ fn write_current(stage: &Path, name: &str, screenshot: bool) -> Result<(), Strin
         if !islands.is_empty() {
             let json = serde_json::to_string(&islands).map_err(|e| e.to_string())?;
             fs::write(panel.join("islands.json"), json).map_err(|e| e.to_string())?;
+            let before = serde_json::to_string(&islands::load_backgrounds()).map_err(|e| e.to_string())?;
+            fs::write(panel.join("islands-background.json"), before).map_err(|e| e.to_string())?;
         }
         conf.set("has_panel_config", "true");
     }
@@ -415,7 +417,8 @@ fn apply_panel(dir: &Path) -> Result<(), String> {
     // The islands are part of the look of the panel: a theme without them takes
     // the ones there were away.
     let islands = fs::read_to_string(panel.join("islands.json")).map(|t| islands::parse(&t)).unwrap_or_default();
-    let stored = islands::store(&islands);
+    let backgrounds = fs::read_to_string(panel.join("islands-background.json")).map(|t| islands::parse_backgrounds(&t)).unwrap_or_default();
+    let stored = islands::store_theme(&islands, &backgrounds);
     start_panel();
     stored
 }

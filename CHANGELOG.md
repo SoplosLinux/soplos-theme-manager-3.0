@@ -2,6 +2,12 @@
 
 All notable changes to Soplos Theme Manager are documented in this file.
 
+## [3.0.0-7] - 2026-12-23
+
+### Fixed
+
+- Removing the islands of a panel gives it back the background it had, its own color and transparency included, instead of the one of the theme.
+
 ## [3.0.0-6] - 2026-12-23
 
 ### Fixed

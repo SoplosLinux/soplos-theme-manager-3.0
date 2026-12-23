@@ -11,12 +11,14 @@ use super::xfconf;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 
 const BEGIN: &str = "/* >>> soplos-theme-manager islands */";
 const END: &str = "/* <<< soplos-theme-manager islands */";
 const SETTINGS: &str = "/* settings: ";
+// What each panel had as background before it was made transparent.
+const BACKGROUNDS: &str = "/* backgrounds: ";
 // Kept in the block when the dock shadow was on, to turn it on again later.
 const SHADOW_WAS_ON: &str = "/* the dock shadow was on */";
 const SHADOW: &str = "/general/show_dock_shadow";
@@ -58,6 +60,38 @@ impl Islands {
 }
 
 pub type Settings = BTreeMap<u32, Islands>;
+
+/// The background of a panel as xfconf has it; none for a property that is not there.
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
+pub struct Background {
+    pub style: Option<u32>,
+    pub rgba: Option<Vec<f64>>,
+}
+
+impl Background {
+    // A theme file can carry one too.
+    fn sanitized(mut self) -> Self {
+        self.style = self.style.filter(|s| *s <= 2);
+        self.rgba = self.rgba.filter(|c| c.len() == 4 && c.iter().all(|v| (0.0..=1.0).contains(v)));
+        self
+    }
+
+    // The one the islands put: a solid color that cannot be seen.
+    fn is_clear(&self) -> bool {
+        self.style == Some(1) && self.rgba.as_ref().is_some_and(|c| c.len() == 4 && c[3] == 0.0)
+    }
+}
+
+pub type Backgrounds = BTreeMap<u32, Background>;
+
+// What the islands read and change of the desktop.
+trait Desktop {
+    fn background(&self, id: u32) -> Background;
+    fn set_background(&self, id: u32, background: &Background) -> bool;
+    fn dock_shadow(&self) -> bool;
+    fn set_dock_shadow(&self, on: bool) -> bool;
+    fn panels(&self, settings: &Settings) -> Vec<Panel>;
+}
 
 /// A panel with islands, as the CSS is made from it.
 pub struct Panel {
@@ -175,10 +209,11 @@ pub fn parse(json: &str) -> Settings {
     serde_json::from_str::<Settings>(json).map(sanitized).unwrap_or_default()
 }
 
-fn block(settings: &Settings, panels: &[Panel], shadow_was_on: bool) -> String {
+fn block(settings: &Settings, backgrounds: &Backgrounds, panels: &[Panel], shadow_was_on: bool) -> String {
     let json = serde_json::to_string(settings).unwrap_or_default();
     let shadow = if shadow_was_on { format!("{SHADOW_WAS_ON}\n") } else { String::new() };
-    format!("{BEGIN}\n{SETTINGS}{json} */\n{shadow}{}{END}\n", rules(panels))
+    let before = serde_json::to_string(backgrounds).unwrap_or_default();
+    format!("{BEGIN}\n{SETTINGS}{json} */\n{BACKGROUNDS}{before} */\n{shadow}{}{END}\n", rules(panels))
 }
 
 // What xfconf has of each panel with islands.
@@ -207,40 +242,96 @@ fn panels_of(settings: &Settings) -> Vec<Panel> {
         .collect()
 }
 
-const TRANSPARENT: [f64; 4] = [0.0, 0.0, 0.0, 0.0];
+struct Xfconf;
 
-fn set_transparent(id: u32) -> bool {
-    let rgba = format!("/panels/panel-{id}/background-rgba");
-    let mut command = Command::new("xfconf-query");
-    command.args(["-c", "xfce4-panel", "-p", &rgba, "--create", "--force-array"]);
-    for value in TRANSPARENT {
-        command.args(["-t", "double", "-s", &value.to_string()]);
+impl Desktop for Xfconf {
+    fn background(&self, id: u32) -> Background {
+        let style = xfconf::get("xfce4-panel", &format!("/panels/panel-{id}/background-style")).and_then(|v| v.parse().ok());
+        let property = format!("/panels/panel-{id}/background-rgba");
+        let rgba = Command::new("xfconf-query")
+            .args(["-c", "xfce4-panel", "-p", &property])
+            .output()
+            .ok()
+            .filter(|out| out.status.success())
+            // A heading and one number a line, with a comma in some languages.
+            .map(|out| String::from_utf8_lossy(&out.stdout).lines().filter_map(|l| l.trim().replace(',', ".").parse().ok()).collect());
+        Background { style, rgba }
     }
-    let color = command.output().is_ok_and(|o| o.status.success());
-    // 1 is a solid color.
-    color && xfconf::set_typed("xfce4-panel", &format!("/panels/panel-{id}/background-style"), "uint", "1")
+
+    fn set_background(&self, id: u32, background: &Background) -> bool {
+        let style = format!("/panels/panel-{id}/background-style");
+        let rgba = format!("/panels/panel-{id}/background-rgba");
+        let remove = |property: &str| {
+            let _ = Command::new("xfconf-query").args(["-c", "xfce4-panel", "-p", property, "-r"]).output();
+        };
+        let color = match &background.rgba {
+            Some(values) => {
+                let mut command = Command::new("xfconf-query");
+                command.args(["-c", "xfce4-panel", "-p", &rgba, "--create", "--force-array"]);
+                // xfconf-query reads a number as the language of the user writes it.
+                command.env("LC_NUMERIC", "C").env_remove("LC_ALL");
+                for value in values {
+                    command.args(["-t", "double", "-s", &value.to_string()]);
+                }
+                command.output().is_ok_and(|o| o.status.success())
+            }
+            None => {
+                remove(&rgba);
+                true
+            }
+        };
+        let kind = match background.style {
+            Some(value) => xfconf::set_typed("xfce4-panel", &style, "uint", &value.to_string()),
+            None => {
+                remove(&style);
+                true
+            }
+        };
+        color && kind
+    }
+
+    fn dock_shadow(&self) -> bool {
+        xfconf::get("xfwm4", SHADOW).as_deref() == Some("true")
+    }
+
+    fn set_dock_shadow(&self, on: bool) -> bool {
+        xfconf::set_typed("xfwm4", SHADOW, "bool", if on { "true" } else { "false" })
+    }
+
+    fn panels(&self, settings: &Settings) -> Vec<Panel> {
+        panels_of(settings)
+    }
 }
 
-// Gives a panel that stops having islands the background of the theme again,
-// unless a background of its own was set since.
-fn restore_background(id: u32) {
-    let style = format!("/panels/panel-{id}/background-style");
-    let rgba = format!("/panels/panel-{id}/background-rgba");
-    if xfconf::get("xfce4-panel", &style).as_deref() != Some("1") {
-        return;
-    }
-    let Ok(out) = Command::new("xfconf-query").args(["-c", "xfce4-panel", "-p", &rgba]).output() else { return };
-    let values: Vec<f64> = String::from_utf8_lossy(&out.stdout).lines().filter_map(|l| l.trim().replace(',', ".").parse().ok()).collect();
-    if values.len() == 4 && values[3] == 0.0 {
-        xfconf::set_typed("xfce4-panel", &style, "uint", "0");
-    }
+fn backgrounds_of(block: &str) -> Backgrounds {
+    block.lines().find_map(|l| l.strip_prefix(BACKGROUNDS)?.strip_suffix(" */")).map(parse_backgrounds).unwrap_or_default()
+}
+
+/// Backgrounds as a saved theme carries them.
+pub fn parse_backgrounds(json: &str) -> Backgrounds {
+    serde_json::from_str::<Backgrounds>(json).map(|all| all.into_iter().map(|(id, b)| (id, b.sanitized())).collect()).unwrap_or_default()
+}
+
+/// The backgrounds the panels with islands had before.
+pub fn load_backgrounds() -> Backgrounds {
+    let text = fs::read_to_string(css_file()).unwrap_or_default();
+    split(&text).1.map(backgrounds_of).unwrap_or_default()
 }
 
 /// Writes the block for these settings, or takes it out when no panel has
 /// islands. The panel reads it when it starts.
 pub fn store(settings: &Settings) -> Result<(), String> {
-    let file = css_file();
-    let text = match fs::read_to_string(&file) {
+    store_in(&Xfconf, &css_file(), settings, None)
+}
+
+/// The same after a saved theme has replaced every panel: what was kept of the
+/// old panels says nothing about these, so the theme brings its own.
+pub fn store_theme(settings: &Settings, backgrounds: &Backgrounds) -> Result<(), String> {
+    store_in(&Xfconf, &css_file(), settings, Some(backgrounds))
+}
+
+fn store_in(desktop: &dyn Desktop, file: &Path, settings: &Settings, theme: Option<&Backgrounds>) -> Result<(), String> {
+    let text = match fs::read_to_string(file) {
         Ok(text) => text,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => String::new(),
         // A file that cannot be read is not overwritten.
@@ -248,41 +339,65 @@ pub fn store(settings: &Settings) -> Result<(), String> {
     };
     let (mut rest, old) = split(&text);
     let had = old.map(settings_of).unwrap_or_default();
+    let kept = old.map(backgrounds_of).unwrap_or_default();
     let mut shadow_was_on = old.is_some_and(|block| block.contains(SHADOW_WAS_ON));
     let on: Settings = settings.iter().filter(|(_, i)| i.enabled).map(|(&id, i)| (id, i.clone().sanitized())).collect();
-    for &id in had.keys().filter(|id| !on.contains_key(id)) {
-        restore_background(id);
+
+    // Every panel that stops having islands gets back what it had, unless a
+    // background of its own was set since.
+    if theme.is_none() {
+        for &id in had.keys().filter(|id| !on.contains_key(id)) {
+            if desktop.background(id).is_clear() {
+                // Nothing kept (islands of 3.0.0-6 or older): the one of the theme.
+                let before = kept.get(&id).cloned().unwrap_or_else(|| Background { style: Some(0), rgba: None });
+                desktop.set_background(id, &before);
+            }
+        }
     }
     if on.is_empty() {
         if old.is_none() {
             return Ok(());
         }
         if shadow_was_on {
-            xfconf::set_typed("xfwm4", SHADOW, "bool", "true");
+            desktop.set_dock_shadow(true);
         }
     } else {
+        // Read before anything is made transparent. A panel that already has
+        // islands keeps what was saved the first time.
+        let backgrounds: Backgrounds = on
+            .keys()
+            .filter_map(|&id| {
+                let before = match theme {
+                    Some(theme) => theme.get(&id).cloned(),
+                    None if had.contains_key(&id) => kept.get(&id).cloned(),
+                    None => Some(desktop.background(id)),
+                };
+                Some((id, before?))
+            })
+            .collect();
+        let clear = Background { style: Some(1), rgba: Some(vec![0.0; 4]) };
         for &id in on.keys() {
-            if !set_transparent(id) {
+            if !desktop.set_background(id, &clear) {
                 return Err("The panel could not be made transparent".to_string());
             }
         }
         // The window manager draws the shadow of the whole panel window, also
         // where it is transparent: the islands would look joined by a bar.
-        if xfconf::get("xfwm4", SHADOW).as_deref() == Some("true") {
-            shadow_was_on |= xfconf::set_typed("xfwm4", SHADOW, "bool", "false");
+        if desktop.dock_shadow() {
+            shadow_was_on |= desktop.set_dock_shadow(false);
         }
         if !rest.is_empty() && !rest.ends_with('\n') {
             rest.push('\n');
         }
-        rest.push_str(&block(&on, &panels_of(&on), shadow_was_on));
+        rest.push_str(&block(&on, &backgrounds, &desktop.panels(&on), shadow_was_on));
     }
     if rest.trim().is_empty() {
-        return fs::remove_file(&file).map_err(|e| e.to_string());
+        return fs::remove_file(file).map_err(|e| e.to_string());
     }
     if let Some(dir) = file.parent() {
         fs::create_dir_all(dir).map_err(|e| e.to_string())?;
     }
-    fs::write(&file, rest).map_err(|e| e.to_string())
+    fs::write(file, rest).map_err(|e| e.to_string())
 }
 
 /// Writes the block again with the plugins the panels have now.
@@ -325,7 +440,7 @@ mod tests {
     fn the_settings_come_back_and_the_rest_of_the_file_is_kept() {
         let settings = Settings::from([(1, panel(false).islands)]);
         let mine = "button { color: red; }\n";
-        let file = format!("{mine}{}", block(&settings, &[panel(false)], true));
+        let file = format!("{mine}{}", block(&settings, &Backgrounds::new(), &[panel(false)], true));
         let (rest, found) = split(&file);
         assert_eq!(rest, mine);
         assert_eq!(settings_of(found.unwrap()), settings);
@@ -339,5 +454,80 @@ mod tests {
         assert_eq!((s[&1].radius, s[&1].color.as_str()), (64, ""));
         let bad = vec![(1, "a } *".to_string())];
         assert!(groups(&bad).is_empty());
+    }
+
+    // The panels of a desktop kept in memory: the real ones are not touched.
+    #[derive(Default)]
+    struct Fake {
+        panels: std::cell::RefCell<Backgrounds>,
+    }
+
+    impl Desktop for Fake {
+        fn background(&self, id: u32) -> Background {
+            self.panels.borrow().get(&id).cloned().unwrap_or_default()
+        }
+        fn set_background(&self, id: u32, background: &Background) -> bool {
+            self.panels.borrow_mut().insert(id, background.clone());
+            true
+        }
+        fn dock_shadow(&self) -> bool {
+            false
+        }
+        fn set_dock_shadow(&self, _: bool) -> bool {
+            true
+        }
+        fn panels(&self, _: &Settings) -> Vec<Panel> {
+            Vec::new()
+        }
+    }
+
+    fn scratch(name: &str) -> PathBuf {
+        let file = std::env::temp_dir().join(format!("islands-{name}-{}.css", std::process::id()));
+        let _ = fs::remove_file(&file);
+        file
+    }
+
+    fn on(radius: u32) -> Settings {
+        Settings::from([(1, Islands { enabled: true, radius, ..Islands::default() })])
+    }
+
+    fn solid(alpha: f64) -> Background {
+        Background { style: Some(1), rgba: Some(vec![0.2, 0.4, 0.6, alpha]) }
+    }
+
+    #[test]
+    fn a_panel_gets_back_the_background_it_had() {
+        for (name, before) in [("alpha", solid(0.6)), ("none", Background::default())] {
+            let (desktop, file) = (Fake::default(), scratch(name));
+            desktop.set_background(1, &before);
+            store_in(&desktop, &file, &on(12), None).unwrap();
+            assert!(desktop.background(1).is_clear());
+            // Applied again and written again when the panel starts.
+            store_in(&desktop, &file, &on(20), None).unwrap();
+            store_in(&desktop, &file, &on(20), None).unwrap();
+            store_in(&desktop, &file, &Settings::new(), None).unwrap();
+            assert_eq!(desktop.background(1), before);
+            assert!(!file.exists());
+        }
+    }
+
+    #[test]
+    fn a_background_changed_since_is_left_alone() {
+        let (desktop, file) = (Fake::default(), scratch("changed"));
+        desktop.set_background(1, &solid(0.6));
+        store_in(&desktop, &file, &on(12), None).unwrap();
+        desktop.set_background(1, &solid(0.9));
+        store_in(&desktop, &file, &Settings::new(), None).unwrap();
+        assert_eq!(desktop.background(1), solid(0.9));
+    }
+
+    #[test]
+    fn a_theme_brings_the_backgrounds_of_its_panels() {
+        let (desktop, file) = (Fake::default(), scratch("theme"));
+        desktop.set_background(1, &solid(0.6));
+        store_in(&desktop, &file, &on(12), None).unwrap();
+        store_in(&desktop, &file, &on(12), Some(&Backgrounds::from([(1, solid(0.3))]))).unwrap();
+        store_in(&desktop, &file, &Settings::new(), None).unwrap();
+        assert_eq!(desktop.background(1), solid(0.3));
     }
 }
