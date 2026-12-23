@@ -17,6 +17,9 @@ use std::process::Command;
 const BEGIN: &str = "/* >>> soplos-theme-manager islands */";
 const END: &str = "/* <<< soplos-theme-manager islands */";
 const SETTINGS: &str = "/* settings: ";
+// Kept in the block when the dock shadow was on, to turn it on again later.
+const SHADOW_WAS_ON: &str = "/* the dock shadow was on */";
+const SHADOW: &str = "/general/show_dock_shadow";
 /// Room between the rounded ends of an island and what it holds.
 const END_PADDING: u32 = 6;
 
@@ -98,11 +101,16 @@ fn rules(panels: &[Panel]) -> String {
                 let last = position + 1 == group.len();
                 let start = if first { i.radius } else { 0 };
                 let end = if last { i.radius } else { 0 };
-                // top-left, top-right, bottom-right, bottom-left
+                // The same room at the ends of the panel as at its sides.
+                let outer_start = if panel.plugins.first().is_some_and(|p| p.0 == *id) { i.margin } else { 0 };
+                let outer_end = if panel.plugins.last().is_some_and(|p| p.0 == *id) { i.margin } else { 0 };
+                let m = i.margin;
+                // Corners: top-left, top-right, bottom-right, bottom-left.
+                // Margin: top, right, bottom, left.
                 let (corners, margin) = if panel.vertical {
-                    ([start, start, end, end], format!("0 {}px", i.margin))
+                    ([start, start, end, end], format!("{outer_start}px {m}px {outer_end}px {m}px"))
                 } else {
-                    ([start, end, end, start], format!("{}px 0", i.margin))
+                    ([start, end, end, start], format!("{m}px {outer_end}px {m}px {outer_start}px"))
                 };
                 let selector = format!("#{module}-{id} > *");
                 css.push_str(&format!(
@@ -167,9 +175,10 @@ pub fn parse(json: &str) -> Settings {
     serde_json::from_str::<Settings>(json).map(sanitized).unwrap_or_default()
 }
 
-fn block(settings: &Settings, panels: &[Panel]) -> String {
+fn block(settings: &Settings, panels: &[Panel], shadow_was_on: bool) -> String {
     let json = serde_json::to_string(settings).unwrap_or_default();
-    format!("{BEGIN}\n{SETTINGS}{json} */\n{}{END}\n", rules(panels))
+    let shadow = if shadow_was_on { format!("{SHADOW_WAS_ON}\n") } else { String::new() };
+    format!("{BEGIN}\n{SETTINGS}{json} */\n{shadow}{}{END}\n", rules(panels))
 }
 
 // What xfconf has of each panel with islands.
@@ -239,6 +248,7 @@ pub fn store(settings: &Settings) -> Result<(), String> {
     };
     let (mut rest, old) = split(&text);
     let had = old.map(settings_of).unwrap_or_default();
+    let mut shadow_was_on = old.is_some_and(|block| block.contains(SHADOW_WAS_ON));
     let on: Settings = settings.iter().filter(|(_, i)| i.enabled).map(|(&id, i)| (id, i.clone().sanitized())).collect();
     for &id in had.keys().filter(|id| !on.contains_key(id)) {
         restore_background(id);
@@ -247,16 +257,24 @@ pub fn store(settings: &Settings) -> Result<(), String> {
         if old.is_none() {
             return Ok(());
         }
+        if shadow_was_on {
+            xfconf::set_typed("xfwm4", SHADOW, "bool", "true");
+        }
     } else {
         for &id in on.keys() {
             if !set_transparent(id) {
                 return Err("The panel could not be made transparent".to_string());
             }
         }
+        // The window manager draws the shadow of the whole panel window, also
+        // where it is transparent: the islands would look joined by a bar.
+        if xfconf::get("xfwm4", SHADOW).as_deref() == Some("true") {
+            shadow_was_on |= xfconf::set_typed("xfwm4", SHADOW, "bool", "false");
+        }
         if !rest.is_empty() && !rest.ends_with('\n') {
             rest.push('\n');
         }
-        rest.push_str(&block(&on, &panels_of(&on)));
+        rest.push_str(&block(&on, &panels_of(&on), shadow_was_on));
     }
     if rest.trim().is_empty() {
         return fs::remove_file(&file).map_err(|e| e.to_string());
@@ -299,6 +317,7 @@ mod tests {
         two.plugins = vec![(5, "launcher".to_string()), (6, "clock".to_string())];
         let ends = rules(&[two]);
         assert!(ends.contains("border-radius: 12px 0px 0px 12px;") && ends.contains("border-radius: 0px 12px 12px 0px;"));
+        assert!(ends.contains("margin: 3px 0px 3px 3px;") && ends.contains("margin: 3px 3px 3px 0px;"));
         assert!(rules(&[]).is_empty());
     }
 
@@ -306,7 +325,7 @@ mod tests {
     fn the_settings_come_back_and_the_rest_of_the_file_is_kept() {
         let settings = Settings::from([(1, panel(false).islands)]);
         let mine = "button { color: red; }\n";
-        let file = format!("{mine}{}", block(&settings, &[panel(false)]));
+        let file = format!("{mine}{}", block(&settings, &[panel(false)], true));
         let (rest, found) = split(&file);
         assert_eq!(rest, mine);
         assert_eq!(settings_of(found.unwrap()), settings);

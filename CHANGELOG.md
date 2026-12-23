@@ -2,6 +2,13 @@
 
 All notable changes to Soplos Theme Manager are documented in this file.
 
+## [3.0.0-6] - 2026-12-23
+
+### Fixed
+
+- Panel islands looked joined by a bar: the shadow that the window manager draws under panels is now turned off while a panel has islands, and turned on again when there are none.
+- The islands at the two ends of a panel no longer touch the edge of the screen.
+
 ## [3.0.0-5] - 2026-12-23
 
 ### Added
