@@ -2,6 +2,12 @@
 
 All notable changes to Soplos Theme Manager are documented in this file.
 
+## [3.0.0-8] - 2026-12-23
+
+### Changed
+
+- The six 2027 base themes use the Soplos GTK and window themes: Soplos-Dark in the black, Neo and Unity ones, Soplos-Light in the white ones. The files carry them inside, in place of the Orchis themes.
+
 ## [3.0.0-7] - 2026-12-23
 
 ### Fixed
