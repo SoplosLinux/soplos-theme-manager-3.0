@@ -92,6 +92,16 @@
       "always": "Sempre",
       "autoExpand": "Expandir automaticamente:"
     },
+    "islands": {
+      "title": "Ilhas",
+      "hint": "blocos arredondados separados",
+      "radius": "Raio dos cantos (px):",
+      "margin": "Distância da borda (px):",
+      "opacity": "Opacidade (%):",
+      "color": "Cor:",
+      "themeColor": "Cor do tema",
+      "separators": "Cada separador do painel divide uma ilha. Um separador expansível deixa o espaço entre elas. Requer o compositor do gestor de janelas."
+    },
     "plugins": {
       "title": "Plugins do painel",
       "active": "Ativos (arraste para ordenar)",

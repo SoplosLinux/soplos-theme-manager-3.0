@@ -4,6 +4,7 @@ pub mod bundles;
 pub mod dock;
 pub mod gtk_colors;
 pub mod icons;
+pub mod islands;
 pub mod lightdm;
 pub mod packages;
 pub mod panel;

@@ -6,6 +6,7 @@
 
 use super::dock::language_keys;
 use super::icons::IconFinder;
+use super::islands::{self, Islands};
 use super::previews::file_data_url;
 use super::themes::home;
 use super::xfconf;
@@ -436,6 +437,8 @@ pub fn quit_panel() {
 
 /// Starts the panel and waits until it is running.
 pub fn start_panel() {
+    // The islands follow the plugins the panels have now.
+    islands::refresh();
     let mut command = Command::new("xfce4-panel");
     command.current_dir(home()).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
     // A panel of its own, not tied to this window.
@@ -470,6 +473,7 @@ pub fn panel_list() -> Vec<u32> {
 pub struct PanelState {
     pub settings: PanelSettings,
     pub active: Vec<Plugin>,
+    pub islands: Islands,
 }
 
 /// The settings of a panel and the plugins it has, in order.
@@ -484,7 +488,8 @@ pub fn panel_read(id: u32) -> Result<PanelState, String> {
             catalog.plugin(plugin_id, &module)
         })
         .collect();
-    Ok(PanelState { settings: read_settings(id), active })
+    let islands = islands::load().remove(&id).unwrap_or_default();
+    Ok(PanelState { settings: read_settings(id), active, islands })
 }
 
 /// The plugins that can be added to a panel.
@@ -517,6 +522,7 @@ pub struct PanelChange {
     /// The plugins of the panel, in order.
     #[serde(rename = "pluginIds")]
     pub plugin_ids: Vec<u32>,
+    pub islands: Islands,
 }
 
 fn valid(change: &PanelChange) -> Result<(), String> {
@@ -568,6 +574,9 @@ fn write_panel(id: u32, change: &PanelChange) -> bool {
         }
     }
     ok &= set_array(&key("plugin-ids"), &change.plugin_ids);
+    let mut all = islands::load();
+    all.insert(id, change.islands.clone());
+    ok &= islands::store(&all).is_ok();
     ok
 }
 
@@ -754,6 +763,11 @@ pub fn panel_delete(id: u32) -> Result<Vec<u32>, String> {
         }
     }
     remove(&format!("/panels/panel-{id}"));
+    // A new panel of the same number must not get the islands of this one.
+    let mut all = islands::load();
+    if all.remove(&id).is_some() {
+        let _ = islands::store(&all);
+    }
     set_array("/panels", &left);
     restart_panel();
     Ok(left)
@@ -865,6 +879,7 @@ mod tests {
             old_position: "p=6;x=0;y=0".into(),
             position_changed: false,
             plugin_ids: vec![1, 2],
+            islands: Islands::default(),
         };
         assert!(valid(&good).is_ok());
         let mut bad = PanelChange { edge: "middle".into(), ..good };

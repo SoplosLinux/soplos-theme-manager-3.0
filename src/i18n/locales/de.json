@@ -92,6 +92,16 @@
       "always": "Immer",
       "autoExpand": "Automatisch erweitern:"
     },
+    "islands": {
+      "title": "Inseln",
+      "hint": "getrennte abgerundete Blöcke",
+      "radius": "Eckenradius (px):",
+      "margin": "Abstand zum Rand (px):",
+      "opacity": "Deckkraft (%):",
+      "color": "Farbe:",
+      "themeColor": "Farbe des Themas",
+      "separators": "Jeder Trenner in der Leiste teilt eine Insel. Ein dehnbarer Trenner lässt den Raum dazwischen frei. Benötigt den Compositor der Fensterverwaltung."
+    },
     "plugins": {
       "title": "Leisten-Plugins",
       "active": "Aktiv (zum Sortieren ziehen)",

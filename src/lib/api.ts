@@ -152,15 +152,27 @@ export interface PanelPlugin {
   icon: string | null;
 }
 
+export interface Islands {
+  enabled: boolean;
+  radius: number;
+  margin: number;
+  /** Percent. */
+  opacity: number;
+  /** "#rrggbb", or empty for the color of the GTK theme. */
+  color: string;
+}
+
 export interface PanelState {
   settings: PanelSettings;
   active: PanelPlugin[];
+  islands: Islands;
 }
 
 export interface PanelChange extends Omit<PanelSettings, "position"> {
   oldPosition: string;
   positionChanged: boolean;
   pluginIds: number[];
+  islands: Islands;
 }
 
 export const panelList = () => invoke<number[]>("panel_list");

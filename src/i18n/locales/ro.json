@@ -92,6 +92,16 @@
       "always": "Mereu",
       "autoExpand": "Extindere automată:"
     },
+    "islands": {
+      "title": "Insule",
+      "hint": "blocuri rotunjite separate",
+      "radius": "Raza colțurilor (px):",
+      "margin": "Distanța de margine (px):",
+      "opacity": "Opacitate (%):",
+      "color": "Culoare:",
+      "themeColor": "Culoarea temei",
+      "separators": "Fiecare separator din panou împarte o insulă. Un separator extensibil lasă spațiul dintre ele. Necesită compozitorul gestionarului de ferestre."
+    },
     "plugins": {
       "title": "Pluginurile panoului",
       "active": "Active (trage pentru a reordona)",

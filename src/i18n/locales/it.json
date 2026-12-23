@@ -92,6 +92,16 @@
       "always": "Sempre",
       "autoExpand": "Espandi automaticamente:"
     },
+    "islands": {
+      "title": "Isole",
+      "hint": "blocchi arrotondati separati",
+      "radius": "Raggio degli angoli (px):",
+      "margin": "Distanza dal bordo (px):",
+      "opacity": "Opacità (%):",
+      "color": "Colore:",
+      "themeColor": "Colore del tema",
+      "separators": "Ogni separatore del pannello divide un’isola. Un separatore espandibile lascia lo spazio tra di esse. Richiede il compositore del gestore delle finestre."
+    },
     "plugins": {
       "title": "Plugin del pannello",
       "active": "Attivi (trascina per riordinare)",

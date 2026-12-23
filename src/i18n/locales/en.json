@@ -92,6 +92,16 @@
       "always": "Always",
       "autoExpand": "Auto-expand:"
     },
+    "islands": {
+      "title": "Islands",
+      "hint": "separate rounded blocks",
+      "radius": "Corner radius (px):",
+      "margin": "Edge spacing (px):",
+      "opacity": "Opacity (%):",
+      "color": "Color:",
+      "themeColor": "Theme color",
+      "separators": "Each separator in the panel splits an island. An expanding separator leaves the space between them. Needs the window manager compositor."
+    },
     "plugins": {
       "title": "Panel Plugins",
       "active": "Active (drag to reorder)",

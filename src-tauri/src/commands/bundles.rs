@@ -11,7 +11,7 @@
 use super::panel::{quit_panel, start_panel};
 use super::previews::file_data_url;
 use super::themes::home;
-use super::{wallpapers, xfconf, xfconf_xml};
+use super::{islands, wallpapers, xfconf, xfconf_xml};
 use serde::Serialize;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -352,6 +352,11 @@ fn write_current(stage: &Path, name: &str, screenshot: bool) -> Result<(), Strin
                 }
             }
         }
+        let islands = islands::load();
+        if !islands.is_empty() {
+            let json = serde_json::to_string(&islands).map_err(|e| e.to_string())?;
+            fs::write(panel.join("islands.json"), json).map_err(|e| e.to_string())?;
+        }
         conf.set("has_panel_config", "true");
     }
     fs::write(stage.join("theme.conf"), conf.text()).map_err(|e| e.to_string())?;
@@ -407,8 +412,12 @@ fn apply_panel(dir: &Path) -> Result<(), String> {
     if let Some(line) = pinned {
         write_pinned(&line, &ids);
     }
+    // The islands are part of the look of the panel: a theme without them takes
+    // the ones there were away.
+    let islands = fs::read_to_string(panel.join("islands.json")).map(|t| islands::parse(&t)).unwrap_or_default();
+    let stored = islands::store(&islands);
     start_panel();
-    Ok(())
+    stored
 }
 
 // Puts the pinned line of the user in the dock of the new panel.

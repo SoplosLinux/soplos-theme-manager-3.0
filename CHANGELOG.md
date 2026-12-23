@@ -2,6 +2,12 @@
 
 All notable changes to Soplos Theme Manager are documented in this file.
 
+## [3.0.0-5] - 2026-12-23
+
+### Added
+
+- Panel islands: each panel can be drawn as separate rounded blocks, split at its separators, with its own corner radius, edge spacing, opacity and color. It is written as a block of CSS of its own in `~/.config/gtk-3.0/gtk.css`, and saved themes carry it. The workspace switcher stays outside the islands.
+
 ## [3.0.0-4] - 2026-12-21
 
 ### Added

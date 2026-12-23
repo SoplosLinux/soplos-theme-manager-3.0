@@ -15,6 +15,7 @@
     panelDelete,
     type PanelPlugin,
     type PanelSettings,
+    type Islands,
   } from "../lib/api";
   import { withProgress } from "../lib/progress";
   import Select from "../components/Select.svelte";
@@ -41,6 +42,7 @@
   let autohide = 0;
   let dark = false;
   let locked = false;
+  let islands: Islands = { enabled: false, radius: 12, margin: 3, opacity: 95, color: "" };
   // What xfconf had, to tell what changed and to leave the position alone when
   // nothing about it did.
   let old = { position: "", edge: "bottom" as Edge, align: 1, length: 100 };
@@ -54,6 +56,7 @@
     settings: { edge: Edge; align: number; mode: number; size: number; iconSize: number; length: number; lengthAdjust: boolean; rows: number; autohide: number; dark: boolean; locked: boolean };
     old: typeof old;
     active: PanelPlugin[];
+    islands: Islands;
   }
   let drafts: Record<number, Draft> = {};
   let bases: Record<number, string> = {};
@@ -62,21 +65,23 @@
     settings: { edge, align, mode, size, iconSize, length, lengthAdjust, rows, autohide, dark, locked },
     old: { ...old },
     active: [...active],
+    islands: { ...islands },
   });
-  const fingerprint = (d: Draft) => JSON.stringify([d.settings, d.active.map((p) => p.id)]);
+  const fingerprint = (d: Draft) => JSON.stringify([d.settings, d.active.map((p) => p.id), d.islands]);
 
   function show(d: Draft) {
     ({ edge, align, mode, size, iconSize, length, lengthAdjust, rows, autohide, dark, locked } = d.settings);
     old = { ...d.old };
     active = [...d.active];
+    islands = { ...d.islands };
     if (!active.some((p) => p.id === selectedActive)) selectedActive = null;
   }
 
   // The panels with something not applied yet.
-  $: live = { edge, align, mode, size, iconSize, length, lengthAdjust, rows, autohide, dark, locked, active };
+  $: live = { edge, align, mode, size, iconSize, length, lengthAdjust, rows, autohide, dark, locked, active, islands };
   $: changed = ids.map((id) => {
     if (bases[id] === undefined) return false;
-    const d: Draft | undefined = id === current ? { settings: { edge: live.edge, align: live.align, mode: live.mode, size: live.size, iconSize: live.iconSize, length: live.length, lengthAdjust: live.lengthAdjust, rows: live.rows, autohide: live.autohide, dark: live.dark, locked: live.locked }, old, active: live.active } : drafts[id];
+    const d: Draft | undefined = id === current ? { settings: { edge: live.edge, align: live.align, mode: live.mode, size: live.size, iconSize: live.iconSize, length: live.length, lengthAdjust: live.lengthAdjust, rows: live.rows, autohide: live.autohide, dark: live.dark, locked: live.locked }, old, active: live.active, islands: live.islands } : drafts[id];
     return d ? fingerprint(d) !== bases[id] : false;
   });
 
@@ -103,6 +108,7 @@
     locked = s.locked;
     old = { position: s.position, edge: s.edge, align: s.align, length: s.length };
     active = state.active;
+    islands = state.islands;
     if (!active.some((p) => p.id === selectedActive)) selectedActive = null;
     drafts[id] = snapshot();
     bases[id] = fingerprint(drafts[id]);
@@ -233,6 +239,7 @@
                 // The position is only worked out again if the edge, the alignment or the length changed.
                 positionChanged: s.edge !== d.old.edge || s.align !== d.old.align || s.length !== d.old.length,
                 pluginIds: d.active.map((p) => p.id),
+                islands: d.islands,
               },
             };
           }),
@@ -442,6 +449,42 @@
           </div>
         </div>
       </div>
+    </div>
+
+    <!-- The panel as separate rounded blocks. -->
+    <div class={card}>
+      <div class="flex items-center justify-between gap-3">
+        <h3 class={heading}>{$_("panel.islands.title")}<span class={hint}>{$_("panel.islands.hint")}</span></h3>
+        <Switch bind:checked={islands.enabled} label={$_("panel.islands.title")} />
+      </div>
+      {#if islands.enabled}
+        <div class="grid grid-cols-4 gap-x-4 gap-y-2 items-end">
+          <div class="flex flex-col gap-1">
+            <span class={label}>{$_("panel.islands.radius")}</span>
+            <NumberField bind:value={islands.radius} min={0} max={64} label={$_("panel.islands.radius")} />
+          </div>
+          <div class="flex flex-col gap-1">
+            <span class={label}>{$_("panel.islands.margin")}</span>
+            <NumberField bind:value={islands.margin} min={0} max={16} label={$_("panel.islands.margin")} />
+          </div>
+          <div class="flex flex-col gap-1">
+            <span class={label}>{$_("panel.islands.opacity")}</span>
+            <NumberField bind:value={islands.opacity} min={0} max={100} label={$_("panel.islands.opacity")} />
+          </div>
+          <div class="flex flex-col gap-1">
+            <span class={label}>{$_("panel.islands.color")}</span>
+            <div class="flex items-center gap-2 h-8">
+              <input type="color" class="w-10 h-8 bg-transparent cursor-pointer" aria-label={$_("panel.islands.color")} value={islands.color || "#2b2b2b"} on:input={(e) => (islands = { ...islands, color: e.currentTarget.value })} />
+              {#if islands.color}
+                <button class="text-[0.76rem] text-text-muted hover:text-text-bright underline" on:click={() => (islands = { ...islands, color: "" })}>{$_("panel.islands.themeColor")}</button>
+              {:else}
+                <span class={label}>{$_("panel.islands.themeColor")}</span>
+              {/if}
+            </div>
+          </div>
+        </div>
+        <p class={label}>{$_("panel.islands.separators")}</p>
+      {/if}
     </div>
 
     <!-- The plugins of the panel, and the ones that can be added. -->

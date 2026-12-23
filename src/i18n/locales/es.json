@@ -92,6 +92,16 @@
       "always": "Siempre",
       "autoExpand": "Expandir solo:"
     },
+    "islands": {
+      "title": "Islas",
+      "hint": "bloques redondeados separados",
+      "radius": "Radio de esquinas (px):",
+      "margin": "Separación del borde (px):",
+      "opacity": "Opacidad (%):",
+      "color": "Color:",
+      "themeColor": "Color del tema",
+      "separators": "Cada separador del panel parte una isla. Un separador que se expande deja el hueco entre ellas. Necesita el compositor del gestor de ventanas."
+    },
     "plugins": {
       "title": "Plugins del panel",
       "active": "Activos (arrastra para ordenar)",

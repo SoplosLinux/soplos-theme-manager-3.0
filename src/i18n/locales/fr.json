@@ -92,6 +92,16 @@
       "always": "Toujours",
       "autoExpand": "Extension automatique :"
     },
+    "islands": {
+      "title": "Îlots",
+      "hint": "blocs arrondis séparés",
+      "radius": "Rayon des coins (px) :",
+      "margin": "Écart au bord (px) :",
+      "opacity": "Opacité (%) :",
+      "color": "Couleur :",
+      "themeColor": "Couleur du thème",
+      "separators": "Chaque séparateur du tableau de bord divise un îlot. Un séparateur extensible laisse l’espace entre eux. Nécessite le compositeur du gestionnaire de fenêtres."
+    },
     "plugins": {
       "title": "Plugins du tableau de bord",
       "active": "Actifs (glisser pour réordonner)",
