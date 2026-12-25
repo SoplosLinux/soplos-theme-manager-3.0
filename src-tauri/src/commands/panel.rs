@@ -199,7 +199,17 @@ fn align_of(text: &str, edge: &str, screen: (i64, i64), length: u32) -> u8 {
     if length >= 100 {
         return 1;
     }
-    let (_, coords) = parse_position(text);
+    let (p, coords) = parse_position(text);
+    // A panel snapped to a corner or to the middle of an edge: whatever its coordinates say.
+    let horizontal = edge == "top" || edge == "bottom";
+    match p {
+        3 | 7 | 9 | 10 => return 1,
+        6 => return 0,
+        4 => return 2,
+        2 => return if horizontal { 2 } else { 0 },
+        8 => return if horizontal { 0 } else { 2 },
+        _ => {}
+    }
     let (sw, sh) = screen;
     let (middle, whole) = if edge == "top" || edge == "bottom" { (coords.get("x").copied().unwrap_or(sw / 2), sw) } else { (coords.get("y").copied().unwrap_or(sh / 2), sh) };
     let half = whole * length as i64 / 100 / 2;
@@ -220,8 +230,8 @@ fn align_of(text: &str, edge: &str, screen: (i64, i64), length: u32) -> u8 {
 
 /// The position string for a panel. One as wide as the screen is snapped to its
 /// edge (p=6, 8, 10 or 1) so the window manager keeps room for it; a shorter one
-/// is floating (p=0) with the coordinates of its center, which is the only way
-/// the panel respects a place that is not the whole edge.
+/// is floating (p=0) with the coordinates of its center, so it takes no room from
+/// the maximized windows (one that hides is snapped: see `hiding_position`).
 fn build_position(edge: &str, align: u8, length: u32, size: u32, screen: (i64, i64)) -> String {
     if length >= 100 {
         // 6 and 8 are the top and bottom bars Xfce itself uses; 5 and 1 are the
@@ -256,6 +266,65 @@ fn build_position(edge: &str, align: u8, length: u32, size: u32, screen: (i64, i
         (cx, cy)
     };
     format!("p=0;x={cx};y={cy}")
+}
+
+/// The position of a panel that hides itself. Xfce never hides a floating one: it
+/// keeps trying, 40 times a second, and the panel stays there. So one that touches
+/// its edge is snapped to it, in the same place. It keeps its coordinates, that
+/// also tell its monitor. One in the middle of the screen is left as it is, unless
+/// it comes from a theme (`any_screen`), made in a screen of another size.
+fn hiding_position(text: &str, mode: u32, thickness: u32, length: u32, screen: (i64, i64), any_screen: bool) -> String {
+    let (p, coords) = parse_position(text);
+    let (Some(&x), Some(&y)) = (coords.get("x"), coords.get("y")) else { return text.to_string() };
+    if p != 0 || length >= 100 || mode > 1 {
+        return text.to_string();
+    }
+    let near = thickness as i64 + 16;
+    let (middle, whole, start, end) = if mode == 0 { (y, screen.1, "top", "bottom") } else { (x, screen.0, "left", "right") };
+    let edge = if middle <= near {
+        start
+    } else if any_screen || whole - middle <= near {
+        end
+    } else {
+        return text.to_string();
+    };
+    let p = match (edge, align_of(text, edge, screen, length)) {
+        ("top", 0) | ("left", 0) => 6,
+        ("top", 1) => 9,
+        ("top", _) | ("right", 0) => 2,
+        ("bottom", 0) | ("left", 2) => 8,
+        ("bottom", 1) => 10,
+        ("left", _) => 7,
+        ("right", 1) => 3,
+        _ => 4,
+    };
+    format!("p={p};x={x};y={y}")
+}
+
+/// The position for a panel that did not change of place. One that stops hiding
+/// floats again: snapped, it would take its room from the maximized windows.
+fn kept_position(text: &str, was_hiding: bool, change: &PanelChange, screen: (i64, i64)) -> String {
+    if change.autohide > 0 {
+        return hiding_position(text, change.mode, change.size * change.rows, change.length, screen, false);
+    }
+    let (p, coords) = parse_position(text);
+    match (coords.get("x"), coords.get("y")) {
+        (Some(&x), Some(&y)) if was_hiding && p != 0 && change.length < 100 && (x, y) != (0, 0) => format!("p=0;x={x};y={y}"),
+        _ => text.to_string(),
+    }
+}
+
+/// Snaps the panels of a theme that hide themselves and were saved floating.
+pub fn snap_hiding_panels() {
+    for id in panel_ids() {
+        let s = read_settings(id);
+        if s.autohide > 0 {
+            let position = hiding_position(&s.position, s.mode, s.size * s.rows, s.length, screen_size(), true);
+            if position != s.position {
+                set(&format!("/panels/panel-{id}/position"), "string", &position);
+            }
+        }
+    }
 }
 
 // A number as xfconf prints it: with a comma for the decimals in some languages.
@@ -553,8 +622,15 @@ fn write_panel(id: u32, change: &PanelChange) -> bool {
         (true, 1, "top" | "bottom") => 0,
         _ => change.mode,
     };
-    let position = if change.position_changed { build_position(&change.edge, change.align, change.length, change.size, screen_size()) } else { change.old_position.clone() };
     let key = |name: &str| format!("/panels/panel-{id}/{name}");
+    let screen = screen_size();
+    let position = if !change.position_changed {
+        let was_hiding = parse_number(get(&key("autohide-behavior")), 0) > 0;
+        kept_position(&change.old_position, was_hiding, change, screen)
+    } else {
+        let position = build_position(&change.edge, change.align, change.length, change.size, screen);
+        if change.autohide > 0 { hiding_position(&position, mode, change.size * change.rows, change.length, screen, false) } else { position }
+    };
     let mut ok = true;
     ok &= set(&key("position"), "string", &position);
     ok &= set(&key("mode"), "uint", &mode.to_string());
@@ -844,6 +920,42 @@ mod tests {
     }
 
     #[test]
+    fn a_panel_that_hides_is_snapped_where_it_was() {
+        for edge in ["top", "bottom", "left", "right"] {
+            let mode = if edge == "top" || edge == "bottom" { 0 } else { 1 };
+            for align in 0..=2u8 {
+                let floating = build_position(edge, align, 20, 44, SCREEN);
+                let snapped = hiding_position(&floating, mode, 44, 20, SCREEN, false);
+                assert!(!snapped.starts_with("p=0;"), "{snapped}");
+                assert_eq!((edge_of(&snapped, SCREEN, mode), align_of(&snapped, edge, SCREEN, 20)), (edge, align), "{snapped}");
+                assert_eq!(hiding_position(&snapped, mode, 44, 20, SCREEN, false), snapped, "once is enough");
+            }
+        }
+        assert_eq!(hiding_position("p=0;x=22;y=540", 1, 44, 20, SCREEN, false), "p=7;x=22;y=540");
+        // As wide as the screen, already snapped or in the middle of the screen: left as it is.
+        for (text, length) in [("p=6;x=0;y=0", 100), ("p=10;x=0;y=0", 20), ("p=0;x=960;y=500", 20), ("", 20)] {
+            assert_eq!(hiding_position(text, 0, 44, length, SCREEN, false), text);
+        }
+        // The dock of a theme made in 1080p, in a 4K screen and in a small one.
+        for screen in [(3840, 2160), (1366, 768)] {
+            assert_eq!(hiding_position("p=0;x=960;y=1055", 0, 48, 1, screen, true), "p=10;x=960;y=1055");
+            assert_eq!(hiding_position("p=0;x=22;y=540", 1, 44, 20, screen, true), "p=7;x=22;y=540");
+        }
+    }
+
+    #[test]
+    fn a_panel_that_stops_hiding_floats_again() {
+        let mut change = a_change();
+        (change.mode, change.size, change.length, change.autohide) = (1, 44, 20, 1);
+        assert_eq!(kept_position("p=0;x=22;y=540", false, &change, SCREEN), "p=7;x=22;y=540");
+        change.autohide = 0;
+        assert_eq!(kept_position("p=7;x=22;y=540", true, &change, SCREEN), "p=0;x=22;y=540");
+        // Nothing to change in a panel that never hid.
+        assert_eq!(kept_position("p=7;x=22;y=540", false, &change, SCREEN), "p=7;x=22;y=540");
+        assert_eq!(kept_position("p=0;x=22;y=540", false, &change, SCREEN), "p=0;x=22;y=540");
+    }
+
+    #[test]
     fn numbers_are_read_with_a_comma_too() {
         assert_eq!(parse_number(Some("100,000000".into()), 5), 100);
         assert_eq!(parse_number(Some("42".into()), 5), 42);
@@ -862,9 +974,8 @@ mod tests {
         assert_eq!(plugin_name(&std::collections::HashMap::new(), &[], "clock"), "clock");
     }
 
-    #[test]
-    fn the_changes_that_make_no_sense_are_refused() {
-        let good = PanelChange {
+    fn a_change() -> PanelChange {
+        PanelChange {
             edge: "top".into(),
             align: 1,
             mode: 0,
@@ -880,7 +991,12 @@ mod tests {
             position_changed: false,
             plugin_ids: vec![1, 2],
             islands: Islands::default(),
-        };
+        }
+    }
+
+    #[test]
+    fn the_changes_that_make_no_sense_are_refused() {
+        let good = a_change();
         assert!(valid(&good).is_ok());
         let mut bad = PanelChange { edge: "middle".into(), ..good };
         assert!(valid(&bad).is_err());

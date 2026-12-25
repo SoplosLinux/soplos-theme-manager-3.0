@@ -2,6 +2,14 @@
 
 All notable changes to Soplos Theme Manager are documented in this file.
 
+## [3.0.0-9] - 2026-12-25
+
+### Fixed
+
+- A dock or a short panel set to hide itself stayed on the screen, with islands or without them. It was saved as a floating panel, and Xfce never hides those: it kept trying, about 40 times a second. A panel that hides is now snapped to its edge, in the same place; one that is always visible still floats, so it takes no room from the maximized windows.
+- Themes that carry such a dock, as 2027-neo, are corrected when they are applied. A dock that is already on the screen is corrected by applying the theme again or by saving the panel.
+- The Panel page shows the right alignment of a short panel that is snapped to a corner or to the middle of an edge.
+
 ## [3.0.0-8] - 2026-12-23
 
 ### Changed

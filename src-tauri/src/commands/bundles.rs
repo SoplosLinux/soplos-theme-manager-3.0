@@ -389,6 +389,8 @@ fn apply_panel(dir: &Path) -> Result<(), String> {
 
     quit_panel();
     xfconf_xml::replace_channel("xfce4-panel", &xml)?;
+    // A theme can bring a dock that hides itself saved in a place where it cannot.
+    super::panel::snap_hiding_panels();
 
     // The files of the plugins: the ones of the old panel go, the ones of the
     // theme come, and no old file can be taken by a new plugin of the same number.
